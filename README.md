@@ -2,6 +2,9 @@
 
 **Seite öffnen: https://alexhoppe2008-debug.github.io/pocket-studio/**
 
+Zeigt dieser Link „404“, hat GitHub die Seite noch nicht fertig gebaut (bei Störungen von GitHub Actions kann das dauern). Dann nimm diesen Übergangslink, er liefert dieselben Dateien direkt aus diesem Repository aus:
+**https://raw.githack.com/alexhoppe2008-debug/pocket-studio/main/index.html**
+
 Mit dieser Seite schickst du Texte, Laufschriften, Fotos, kurze Videos, Zeichnungen und Diashows per Bluetooth auf den Pocket-Studio-Haarclip (LILYGO T-Display-S3 mit der Bluetooth-Firmware „PocketStudioBLE“).
 
 ## So verbindest du dich
