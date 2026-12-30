@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pocket Studio</title>
+<meta name="theme-color" content="#15131f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{color-scheme:dark;--bg:#15131f;--panel:#221e33;--line:#363052;--ink:#f3e9ff;--dim:#b3a9c9;--accent:#bba3ff;--mint:#7ff0c8;--warn:#ffb3a3}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;overflow-x:clip}
+main{max-width:520px;margin:0 auto;padding:calc(16px + env(safe-area-inset-top)) 16px calc(48px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+h1{font-size:30px;line-height:1.05;margin:0;letter-spacing:-.5px}
+#state{font-size:13px;font-weight:700;padding:7px 12px;border-radius:20px;background:var(--panel);color:var(--dim);white-space:nowrap}
+#state.on{color:#0d2a20;background:var(--mint)}
+.device{background:#0b0a12;border-radius:22px;padding:12px;box-shadow:0 0 0 1px var(--line),0 10px 30px #0008}
+canvas{display:block;width:100%;aspect-ratio:320/170;border-radius:8px;background:#000;touch-action:auto}
+button,select,input,textarea{font:inherit;color:inherit}
+button{border:0;border-radius:14px;background:var(--panel);padding:11px 14px;min-height:46px;font-weight:650;cursor:pointer;touch-action:manipulation}
+button:active{transform:scale(.97)}button:disabled{opacity:.5;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.primary{background:var(--accent);color:#1d1633}
+.row{display:flex;gap:8px;margin:10px 0;flex-wrap:wrap}.row>*{flex:1 1 0}
+nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;background:var(--panel);border-radius:15px;padding:4px;margin-top:14px}
+nav button{background:none;padding:6px 2px;font-size:13.5px;min-height:42px}
+nav button.on{background:var(--accent);color:#1d1633}
+section{margin-top:12px}
+label{display:block;font-size:14px;font-weight:600;color:var(--dim)}
+label>input,label>select{margin-top:5px}
+input[type=text],textarea,select{width:100%;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:11px;font-size:16px}
+textarea{resize:vertical}
+input[type=color]{width:100%;height:46px;border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:4px}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.pick{display:block;text-align:center;border:1px dashed #6d6390;border-radius:14px;padding:14px;color:var(--ink);cursor:pointer}
+.seg button.on{background:var(--accent);color:#1d1633}
+#msg{min-height:22px;font-size:14px;color:var(--dim);text-align:center;margin:8px 0 0}
+#msg.err{color:var(--warn)}
+#bar{height:6px;border-radius:3px;background:var(--panel);overflow:hidden;margin-top:8px}#bar>i{display:block;height:100%;width:0;background:var(--mint);transition:width .15s}
+#shelf{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+#shelf button{padding:3px;min-height:0;border-radius:10px}#shelf img{display:block;width:100%;border-radius:7px}
+#shelf button.chosen{outline:3px solid var(--accent)}
+details{margin-top:22px;border-top:1px solid var(--line)}
+summary{cursor:pointer;font-weight:700;padding:14px 0}
+p.note{font-size:14px;color:var(--dim);margin:8px 0}
+.check{display:flex;align-items:center;gap:10px;font-size:15px;color:var(--ink);margin:10px 0}
+.check input{width:22px;height:22px;accent-color:var(--accent)}
+#codeBox{background:var(--panel);border-radius:16px;padding:14px;margin-top:12px;border:1px solid var(--accent)}
+#codeBox input{letter-spacing:4px;font-size:22px;text-align:center}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Pocket Studio</h1><span id="state">Nicht verbunden</span></header>
+
+<div class="device"><canvas id="view" width="960" height="510" aria-label="Vorschau des Clip-Displays"></canvas></div>
+
+<div class="row"><button id="connect">Verbinden</button><button id="send" class="primary">Auf den Clip senden</button></div>
+<div id="bar" hidden><i></i></div>
+<p id="msg" role="status"></p>
+
+<div id="codeBox" hidden>
+  <label for="code">Code vom Clip (steht oben in PocketStudioBLE.ino)</label>
+  <div class="row"><input id="code" type="text" inputmode="numeric" autocomplete="off" maxlength="16" placeholder="••••••"><button id="codeOk" class="primary">OK</button></div>
+</div>
+
+<nav id="tabs"></nav>
+<section id="controls"></section>
+
+<section id="look">
+  <div class="row">
+    <label>Schrift / Stift<input type="color" id="ink" value="#ffe8b0"></label>
+    <label>Hintergrund<input type="color" id="bg" value="#211944"></label>
+    <label id="motionBox">Bewegung<select id="motion"><option value="still">Still</option><option value="float">Schweben</option><option value="blink">Blinken</option><option value="rainbow">Regenbogen</option></select></label>
+  </div>
+</section>
+
+<section>
+  <div class="row"><button id="save">Merken</button></div>
+  <label>Gemerkte Bilder</label>
+  <div id="shelf"></div>
+  <p class="note" id="shelfHint">Mit „Merken“ legst du das aktuelle Bild hier ab. Mehrere gemerkte Bilder kannst du als Diashow senden.</p>
+  <div id="shelfActions" hidden>
+    <div class="row"><button id="slides">Diashow senden</button><select id="delay" aria-label="Dauer pro Bild"><option value="2000">2 Sekunden</option><option value="5000" selected>5 Sekunden</option><option value="15000">15 Sekunden</option><option value="30000">30 Sekunden</option></select></div>
+    <button id="remove">Ausgewähltes löschen</button>
+  </div>
+</section>
+
+<details>
+  <summary>Clip-Einstellungen</summary>
+  <label>Helligkeit<input type="range" id="light" min="1" max="16" value="12"></label>
+  <label class="check"><input type="checkbox" id="flip"> Bild um 180° drehen</label>
+  <div class="row"><button id="home">Startbild zeigen</button><button id="forget">Code vergessen</button></div>
+  <p class="note">Bluetooth im Browser geht mit Chrome auf Android und am PC. Am iPhone nimm die kostenlose App „Bluefy“. Der Clip spielt das Gesendete weiter, auch wenn du die Seite schließt.</p>
+</details>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id)
+const SVC='8c3a0001-5b2e-4d8e-9a6f-7e1c2d3b4a50',CTRL='8c3a0002-5b2e-4d8e-9a6f-7e1c2d3b4a50',DATA='8c3a0003-5b2e-4d8e-9a6f-7e1c2d3b4a50'
+const view=$('view'),vg=view.getContext('2d')
+const work=document.createElement('canvas');work.width=320;work.height=170
+const wg=work.getContext('2d',{willReadFrequently:true})
+const make=()=>{const c=document.createElement('canvas');c.width=320;c.height=170;return c}
+const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}}}
+const say=(t,err)=>{$('msg').textContent=t;$('msg').className=err?'err':''}
+
+// ---------- state ----------
+const modes=[['text','Text'],['marquee','Laufband'],['media','Medien'],['draw','Malen'],['saved','Gemerkt']]
+let mode='text',photo=null,clip=[],backdrop=null,drawing=make(),undo=[],busy=false,loading=false
+let saved=[],selected=-1
+const prefs=store.get('ps-ble-prefs',{})
+for(const id of ['ink','bg','flip','light']){if(prefs[id]!=null){if(id=='flip')$(id).checked=prefs[id];else $(id).value=prefs[id]}}
+function remember(){
+  for(const id of ['ink','bg','light'])prefs[id]=$(id).value
+  prefs.flip=$('flip').checked
+  if($('words'))prefs.text=$('words').value
+  if($('ticker')){prefs.ticker=$('ticker').value;prefs.speed=$('speed').value}
+  store.set('ps-ble-prefs',prefs)
+}
+
+// ---------- drawing helpers ----------
+function cover(ctx,img,w,h,fill,px,py){
+  const s=(fill?Math.max:Math.min)(320/w,170/h)
+  ctx.drawImage(img,(320-w*s)*px,(170-h*s)*py,w*s,h*s)
+}
+function fitFont(ctx,text,weight,size,family,max){
+  ctx.font=weight+' '+size+'px '+family
+  const w=ctx.measureText(text).width
+  if(w>max){size=Math.max(8,Math.floor(size*max/w));ctx.font=weight+' '+size+'px '+family}
+  return size
+}
+const families={bold:'system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif',serif:'Georgia,"Times New Roman",serif',mono:'"Courier New",monospace',hand:'"Comic Sans MS","Segoe Print",cursive'}
+
+function content(ctx,col,i){
+  if(mode=='text'){
+    const lines=($('words').value||' ').split('\n').slice(0,4),fam=families[$('font').value]||families.bold
+    let size=Math.min(+$('size').value,150/lines.length)
+    ctx.fillStyle=col;ctx.textAlign='center';ctx.textBaseline='middle'
+    lines.forEach((s,j)=>{const sz=fitFont(ctx,s,'800',size,fam,304);ctx.fillText(s,160,85+(j-(lines.length-1)/2)*size)})
+  }else if(mode=='media'){
+    if(clip.length)ctx.drawImage(clip[i%clip.length],0,0)
+    else if(photo)cover(ctx,photo,photo.naturalWidth,photo.naturalHeight,$('fill').classList.contains('on'),$('px').value/100,$('py').value/100)
+    else hint(ctx,col,'Wähle ein Foto oder Video')
+  }else if(mode=='draw'){
+    ctx.drawImage(drawing,0,0)
+  }else if(mode=='saved'){
+    if(saved[selected]?.img.naturalWidth)ctx.drawImage(saved[selected].img,0,0,320,170)
+    else hint(ctx,col,'Tippe unten auf ein gemerktes Bild')
+  }
+}
+function hint(ctx,col,t){ctx.fillStyle=col;ctx.font='700 18px '+families.bold;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(t,160,85)}
+
+// frame i of 24 (125 ms each)
+function render(ctx,i){
+  const m=$('motion').value
+  ctx.save();ctx.fillStyle=$('bg').value;ctx.fillRect(0,0,320,170)
+  if(m=='float')ctx.translate(0,Math.round(Math.sin(i/24*2*Math.PI)*10))
+  if(m=='blink'&&i>=12)ctx.globalAlpha=.25
+  const col=m=='rainbow'?`hsl(${i*15} 95% 70%)`:$('ink').value
+  content(ctx,col,i)
+  ctx.restore()
+}
+
+// ---------- marquee ----------
+const tickerFamily=families.bold
+function strip(){
+  const t=($('ticker').value||'♥')+'',ctx=wg
+  let size=70;ctx.font='900 '+size+'px '+tickerFamily
+  let w=ctx.measureText(t).width
+  if(w>2440){size=Math.floor(size*2440/w);ctx.font='900 '+size+'px '+tickerFamily;w=ctx.measureText(t).width}
+  return {t,size,width:Math.min(2560,Math.max(320,Math.ceil((w+80)/320)*320))}
+}
+function drawStrip(ctx,s,offset){
+  ctx.fillStyle=$('ink').value;ctx.font='900 '+s.size+'px '+tickerFamily;ctx.textAlign='left';ctx.textBaseline='middle'
+  for(let n=0;n<2;n++)ctx.fillText(s.t,n*s.width-offset+40,88)
+}
+function overlayText(ctx,offset){
+  const t=$('ticker').value||'♥'
+  ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';fitFont(ctx,t,'900',60,tickerFamily,290)
+  for(let n=0;n<2;n++)ctx.fillText(t,160-offset+320*n,88)
+}
+function backdropBase(ctx){cover(ctx,backdrop,backdrop.naturalWidth,backdrop.naturalHeight,true,.5,.5);ctx.fillStyle='#0008';ctx.fillRect(0,0,320,170)}
+function renderMarquee(ctx,ms){
+  const speed=+$('speed').value
+  ctx.save();ctx.fillStyle=$('bg').value;ctx.fillRect(0,0,320,170)
+  if(backdrop){backdropBase(ctx);overlayText(ctx,Math.floor(ms*speed/1000)%320)}
+  else{const s=strip();drawStrip(ctx,s,Math.floor(ms*speed/1000)%s.width)}
+  ctx.restore()
+}
+
+// ---------- tabs ----------
+function tab(name){
+  if(loading)return
+  mode=name
+  $('tabs').innerHTML=modes.map(([k,l])=>`<button data-k="${k}" class="${k==mode?'on':''}">${l}</button>`).join('')
+  for(const b of $('tabs').children)b.onclick=()=>tab(b.dataset.k)
+  $('controls').innerHTML={
+    text:`<textarea id="words" rows="2" maxlength="120" aria-label="Text"></textarea>
+      <div class="row"><label>Schrift<select id="font"><option value="bold">Fett</option><option value="serif">Serif</option><option value="mono">Schreibmaschine</option><option value="hand">Handschrift</option></select></label>
+      <label>Größe<input id="size" type="range" min="14" max="120" value="54"></label></div>`,
+    marquee:`<label>Laufschrift<input id="ticker" type="text" maxlength="100"></label>
+      <div class="row"><select id="quick" aria-label="Schnelltexte"><option value="">Schnelltexte</option><option>bitte nicht stören ✦</option><option>frag mich nach meiner Haarspange</option><option>heute gute Laune ♥</option></select>
+      <select id="speed" aria-label="Tempo"><option value="45">Langsam</option><option value="80" selected>Mittel</option><option value="125">Schnell</option></select></div>
+      <label class="pick">＋ Foto als Hintergrund<input hidden type="file" accept="image/*" id="wall"></label>
+      <div class="row"><button id="noWall" hidden>Foto entfernen</button></div>
+      <p class="note" id="wallNote" hidden>Auf einem Foto läuft der Text immer in Weiß.</p>`,
+    media:`<label class="pick">＋ Foto oder Video wählen<input hidden type="file" accept="image/*,video/*" id="file"></label>
+      <div class="row seg"><button id="fit">Ganz zeigen</button><button id="fill" class="on">Ausfüllen</button></div>
+      <div class="row"><label>Links / rechts<input id="px" type="range" value="50"></label><label>Oben / unten<input id="py" type="range" value="50"></label></div>
+      <p class="note">Von einem Video werden die ersten 3 Sekunden zu einer Schleife aus 24 Bildern.</p>`,
+    draw:`<div class="row"><label>Pinsel<input type="range" id="brush" min="1" max="30" value="6"></label><button id="undo">Rückgängig</button><button id="clear">Leeren</button></div>
+      <p class="note">Zeichne direkt in die Vorschau oben.</p>`,
+    saved:`<p class="note">Tippe unten auf ein gemerktes Bild, um es zu senden. „Diashow senden“ spielt alle nacheinander ab.</p>`
+  }[mode]
+  $('motionBox').hidden=mode=='marquee'
+  view.style.touchAction=mode=='draw'?'none':'auto'
+  if(mode=='text'){$('words').value=prefs.text??'hallo ✦';for(const id of ['words','font','size'])$(id).oninput=remember}
+  if(mode=='marquee'){
+    $('ticker').value=prefs.ticker??'hallo, welt! ♥';$('speed').value=prefs.speed??'80'
+    $('ticker').oninput=$('speed').onchange=remember
+    $('quick').onchange=()=>{if($('quick').value){$('ticker').value=$('quick').value;remember()}}
+    const reflect=()=>{$('noWall').hidden=!backdrop;$('wallNote').hidden=!backdrop}
+    $('wall').onchange=async()=>{const f=$('wall').files[0];if(!f)return;try{backdrop=await loadImage(f);reflect();say('Foto gesetzt. Kurze Texte wirken am besten.')}catch{say('Das Foto ließ sich nicht öffnen. Nimm ein JPEG oder PNG.',1)}}
+    $('noWall').onclick=()=>{backdrop=null;$('wall').value='';reflect()}
+    reflect()
+  }
+  if(mode=='media'){
+    $('file').onchange=loadMedia
+    for(const id of ['fit','fill'])$(id).onclick=()=>{$('fit').classList.toggle('on',id=='fit');$('fill').classList.toggle('on',id=='fill')}
+  }
+  if(mode=='draw'){
+    $('clear').onclick=()=>{pushUndo();drawing=make()}
+    $('undo').onclick=()=>{const u=undo.pop();if(u)drawing=u}
+  }
+}
+
+// ---------- media ----------
+function loadImage(file){
+  return new Promise((ok,fail)=>{const url=URL.createObjectURL(file),im=new Image();im.onload=()=>ok(im);im.onerror=fail;im.src=url})
+}
+const once=(el,ev)=>new Promise((ok,fail)=>{const t=setTimeout(()=>fail(Error('timeout')),12000);el.addEventListener(ev,()=>{clearTimeout(t);ok()},{once:true});el.addEventListener('error',()=>{clearTimeout(t);fail(Error('media'))},{once:true})})
+async function loadMedia(){
+  const f=$('file').files[0];if(!f||loading)return
+  loading=true;photo=null;clip=[];say('Wird vorbereitet …')
+  try{
+    if(f.type.startsWith('video/')){
+      const v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto'
+      const url=URL.createObjectURL(f),ready=once(v,'loadeddata');v.src=url;v.load();await ready
+      const dur=Math.min(3,v.duration||3),frames=[]
+      for(let k=0;k<24;k++){
+        const t=dur*k/24
+        if(Math.abs(v.currentTime-t)>.001){const p=once(v,'seeked');v.currentTime=t;await p}
+        const c=make();cover(c.getContext('2d'),v,v.videoWidth,v.videoHeight,true,.5,.5);frames.push(c)
+      }
+      clip=frames;URL.revokeObjectURL(url)
+    }else photo=await loadImage(f)
+    say('Bereit zum Senden')
+  }catch{say('Das ging nicht. Nimm ein JPEG, PNG oder ein kurzes MP4.',1)}
+  finally{loading=false}
+}
+
+// ---------- drawing ----------
+let last=null
+const point=e=>{const r=view.getBoundingClientRect();return [(e.clientX-r.left)*320/r.width,(e.clientY-r.top)*170/r.height]}
+function pushUndo(){const c=make();c.getContext('2d').drawImage(drawing,0,0);undo.push(c);if(undo.length>20)undo.shift()}
+view.onpointerdown=e=>{if(mode!='draw')return;view.setPointerCapture(e.pointerId);pushUndo();last=point(e);view.onpointermove(e)}
+view.onpointermove=e=>{
+  if(!last||mode!='draw')return
+  const k=drawing.getContext('2d'),p=point(e)
+  k.lineCap='round';k.lineJoin='round';k.lineWidth=+$('brush').value;k.strokeStyle=$('ink').value
+  k.beginPath();k.moveTo(...last);k.lineTo(p[0]+.01,p[1]);k.stroke();last=p
+}
+view.onpointerup=view.onlostpointercapture=()=>last=null
+
+// ---------- saved screens ----------
+function loadShelf(){
+  saved=store.get('ps-ble-saved',[]).map(src=>{const img=new Image();img.src=src;return {src,img}})
+  selected=saved.length-1;shelf()
+}
+function shelf(){
+  $('shelf').replaceChildren(...saved.map((s,j)=>{
+    const b=document.createElement('button');b.className=j==selected?'chosen':'';b.setAttribute('aria-label','Bild '+(j+1))
+    b.append(s.img);b.onclick=()=>{selected=j;tab('saved');shelf()};return b
+  }))
+  $('shelfHint').hidden=saved.length>0;$('shelfActions').hidden=!saved.length;$('remove').disabled=selected<0
+}
+function persistShelf(){if(!store.set('ps-ble-saved',saved.map(s=>s.src)))say('Der Speicher ist voll. Lösch ein paar gemerkte Bilder.',1)}
+$('save').onclick=()=>{
+  if(!ready())return
+  if(saved.length>=24)return say('24 Bilder gemerkt. Lösch eines, um Platz zu machen.',1)
+  const c=make(),ctx=c.getContext('2d')
+  if(mode=='marquee')renderMarquee(ctx,performance.now());else render(ctx,tick%24)
+  const src=c.toDataURL('image/jpeg',.9),img=new Image();img.src=src
+  saved.push({src,img});selected=saved.length-1;persistShelf();shelf();say('Gemerkt')
+}
+$('remove').onclick=()=>{if(selected<0)return;saved.splice(selected,1);selected=saved.length-1;persistShelf();shelf()}
+
+// ---------- pixels for the clip ----------
+// The panel is 170 x 320 in portrait; landscape pixel (x,y) goes to (319-x)*170+y.
+function pack(c){
+  const p=c.getContext('2d').getImageData(0,0,320,170).data,out=new Uint16Array(54400),flip=$('flip').checked
+  for(let y=0;y<170;y++)for(let x=0;x<320;x++){
+    const j=(y*320+x)*4,d=(319-x)*170+y
+    out[flip?54399-d:d]=((p[j]>>3)<<11)|((p[j+1]>>2)<<5)|(p[j+2]>>3)
+  }
+  return out
+}
+// Run-length code: h<128 -> h+1 literal words; h>=128 -> one word repeated h-126 times.
+function rle(w){
+  const n=w.length,out=new Uint8Array(n*2+Math.ceil(n/128)+8);let o=0,i=0
+  while(i<n){
+    let r=1;while(i+r<n&&r<129&&w[i+r]===w[i])r++
+    if(r>=2){out[o++]=r+126;out[o++]=w[i]&255;out[o++]=w[i]>>8;i+=r;continue}
+    const s=i;let L=0
+    while(i<n&&L<128){if(i+1<n&&w[i+1]===w[i])break;i++;L++}
+    out[o++]=L-1
+    for(let k=s;k<s+L;k++){out[o++]=w[k]&255;out[o++]=w[k]>>8}
+  }
+  return out.subarray(0,o)
+}
+
+// ---------- Bluetooth ----------
+let dev=null,ctrl=null,data=null,mtu=23,waiters=[]
+const enc=new TextEncoder(),dec=new TextDecoder()
+function setState(on,t){$('state').textContent=t;$('state').className=on?'on':'';$('connect').textContent=on?'Trennen':'Verbinden'}
+function command(text,ms=8000){
+  return new Promise((ok,fail)=>{
+    const w={ok,fail}
+    w.t=setTimeout(()=>{waiters=waiters.filter(x=>x!==w);fail(Error('Keine Antwort vom Clip'))},ms)
+    waiters.push(w)
+    ctrl.writeValueWithResponse?ctrl.writeValueWithResponse(enc.encode(text)).catch(e=>{clearTimeout(w.t);waiters=waiters.filter(x=>x!==w);fail(e)})
+      :ctrl.writeValue(enc.encode(text)).catch(e=>{clearTimeout(w.t);waiters=waiters.filter(x=>x!==w);fail(e)})
+  })
+}
+function onReply(e){const t=dec.decode(e.target.value),w=waiters.shift();if(w){clearTimeout(w.t);w.ok(t)}}
+function askCode(err){
+  return new Promise(ok=>{
+    $('codeBox').hidden=false;$('code').value='';$('code').focus()
+    say(err||'Gib einmal den Code vom Clip ein.',!!err)
+    $('codeOk').onclick=()=>{const c=$('code').value.trim();if(!c)return;$('codeBox').hidden=true;ok(c)}
+    $('code').onkeydown=e=>{if(e.key=='Enter')$('codeOk').onclick()}
+  })
+}
+async function connect(){
+  if(!navigator.bluetooth){say('Dieser Browser kann kein Bluetooth. Nimm Chrome (Android oder PC) oder am iPhone die App Bluefy.',1);return false}
+  // Ask for the code before connecting: the clip drops connections that stay silent for a minute.
+  let code=store.get('ps-ble-code',''),err=''
+  if(!code)code=await askCode()
+  try{
+    if(!dev||!dev.gatt){
+      dev=await navigator.bluetooth.requestDevice({filters:[{services:[SVC]},{namePrefix:'Pocket Studio'}],optionalServices:[SVC]})
+      dev.addEventListener('gattserverdisconnected',()=>{ctrl=data=null;waiters.splice(0).forEach(w=>{clearTimeout(w.t);w.fail(Error('Verbindung getrennt'))});setState(false,'Getrennt')})
+    }
+    setState(false,'Verbinde …');say('Verbinde mit dem Clip …')
+    const server=await dev.gatt.connect(),svc=await server.getPrimaryService(SVC)
+    ctrl=await svc.getCharacteristic(CTRL);data=await svc.getCharacteristic(DATA)
+    ctrl.oncharacteristicvaluechanged=onReply
+    await ctrl.startNotifications()
+    for(;;){
+      if(!code)code=await askCode(err)
+      const r=await command('AUTH '+code)
+      if(r.startsWith('OK AUTH')){store.set('ps-ble-code',code);mtu=+(r.match(/mtu=(\d+)/)||[0,23])[1];break}
+      code='';store.set('ps-ble-code','')
+      err=r=='ERR WAIT'?'Zu viele falsche Versuche. Warte 30 Sekunden und gib den Code nochmal ein.':'Der Code stimmt nicht. Bitte nochmal.'
+    }
+    setState(true,'Verbunden');say('Verbunden. Du kannst jetzt senden.')
+    return true
+  }catch(e){
+    setState(false,'Nicht verbunden')
+    if(e&&e.name=='NotFoundError')say('Kein Clip ausgewählt.',1)
+    else say('Verbinden ging nicht: '+(e&&e.message||e)+'. Ist der Clip an und in der Nähe?',1)
+    return false
+  }
+}
+$('connect').onclick=()=>{if(ctrl&&dev?.gatt?.connected){dev.gatt.disconnect();ctrl=data=null;setState(false,'Getrennt')}else connect()}
+const isOn=()=>ctrl&&data&&dev?.gatt?.connected
+
+async function transfer(frames,opts){
+  const total=new Uint16Array(frames.length*54400)
+  frames.forEach((f,k)=>total.set(f,k*54400))
+  const bytes=rle(total)
+  const info=await command('INFO');mtu=+(info.match(/mtu=(\d+)/)||[0,mtu])[1]
+  const r=await command('BEGIN '+total.byteLength)
+  if(r!='OK BEGIN')throw Error(r=='ERR MEM'?'Der Clip hat zu wenig Speicher frei':'Der Clip lehnt die Daten ab ('+r+')')
+  const chunk=Math.max(20,Math.min(512,mtu-3)),bar=$('bar').firstChild,t0=performance.now()
+  const write=(data.writeValueWithoutResponse||data.writeValue).bind(data)
+  // Every ~16 KB a SYNC round trip makes sure the clip has really taken everything so far.
+  const every=Math.max(8,Math.floor(16384/chunk))
+  for(let o=0,k=0;o<bytes.length;o+=chunk,k++){
+    await write(bytes.subarray(o,Math.min(o+chunk,bytes.length)))
+    if(k%every==every-1){
+      const s=await command('SYNC'),got=+(s.split(' ')[2]||0)
+      const done=Math.min(1,got/bytes.length),secs=(performance.now()-t0)/1000,left=done>0?secs/done-secs:0
+      bar.style.width=(done*100).toFixed(1)+'%'
+      say(`Sende … ${Math.round(done*100)} %`+(secs>2&&left>1?` · noch etwa ${Math.ceil(left)} s`:''))
+    }
+  }
+  bar.style.width='100%'
+  return command(`END ${bytes.length} ${opts.ms} ${opts.scroll||0} ${opts.overlay?1:0} ${opts.reverse?1:0}`,20000)
+}
+
+function ready(){
+  if(loading){say('Einen Moment, wird noch vorbereitet.',1);return false}
+  if(mode=='media'&&!photo&&!clip.length){say('Wähle zuerst ein Foto oder Video.',1);return false}
+  if(mode=='saved'&&!saved[selected]){say('Tippe zuerst auf ein gemerktes Bild.',1);return false}
+  return true
+}
+function buildFrames(slides){
+  const frames=[]
+  if(slides){
+    for(const s of saved){wg.fillStyle='#000';wg.fillRect(0,0,320,170);wg.drawImage(s.img,0,0,320,170);frames.push(pack(work))}
+    return {frames,opts:{ms:+$('delay').value}}
+  }
+  if(mode=='marquee'){
+    const speed=+$('speed').value,reverse=$('flip').checked
+    if(backdrop){
+      backdropBase(wg);frames.push(pack(work))
+      wg.fillStyle='#000';wg.fillRect(0,0,320,170);overlayText(wg,0);frames.push(pack(work))
+      return {frames,opts:{ms:125,scroll:speed,overlay:true,reverse}}
+    }
+    const s=strip()
+    for(let x=0;x<s.width;x+=320){wg.save();wg.fillStyle=$('bg').value;wg.fillRect(0,0,320,170);drawStrip(wg,s,x);wg.restore();frames.push(pack(work))}
+    return {frames,opts:{ms:125,scroll:speed,reverse}}
+  }
+  const n=clip.length||$('motion').value!='still'?24:1
+  for(let j=0;j<n;j++){render(wg,j);frames.push(pack(work))}
+  return {frames,opts:{ms:125}}
+}
+async function send(slides){
+  if(busy)return
+  if(slides){if(!saved.length)return;if(saved.some(s=>!s.img.naturalWidth))return say('Die gemerkten Bilder laden noch.',1)}
+  else if(!ready())return
+  if(!isOn()&&!await connect())return
+  busy=true;$('send').disabled=$('slides').disabled=true;$('bar').hidden=false;$('bar').firstChild.style.width='0'
+  let lock=null;try{lock=await navigator.wakeLock?.request('screen')}catch{}
+  try{
+    const {frames,opts}=buildFrames(slides)
+    let r=await transfer(frames,opts)
+    if(r.startsWith('ERR DATA')){say('Übertragung unvollständig, ich versuche es nochmal …');r=await transfer(frames,opts)}
+    if(r!='OK END')throw Error('Der Clip meldet: '+r)
+    say('Läuft auf dem Clip ✦ Du kannst das Handy jetzt sperren.')
+  }catch(e){say('Senden ging nicht: '+(e&&e.message||e),1)}
+  finally{busy=false;$('send').disabled=$('slides').disabled=false;setTimeout(()=>{$('bar').hidden=true},1500);try{lock?.release()}catch{}}
+}
+async function simple(cmd,okText){
+  if(busy)return
+  if(!isOn()&&!await connect())return
+  try{const r=await command(cmd);if(!r.startsWith('OK'))throw Error(r);say(okText)}catch(e){say('Das ging nicht: '+(e&&e.message||e),1)}
+}
+$('send').onclick=()=>send(false)
+$('slides').onclick=()=>send(true)
+$('light').onchange=()=>{remember();if(isOn())simple('LIGHT '+$('light').value,'Helligkeit geändert')}
+$('home').onclick=()=>simple('HOME','Startbild wird gezeigt')
+$('forget').onclick=()=>{store.set('ps-ble-code','');say('Code vergessen. Beim nächsten Verbinden fragt die Seite neu.')}
+for(const id of ['ink','bg','flip'])$(id).addEventListener('input',remember)
+
+// ---------- preview loop ----------
+let tick=0
+function frame(t){
+  tick=Math.floor(t/125)
+  if(mode=='marquee')renderMarquee(wg,t);else render(wg,tick%24)
+  vg.imageSmoothingEnabled=true;vg.drawImage(work,0,0,960,510)
+  requestAnimationFrame(frame)
+}
+tab('text');loadShelf();requestAnimationFrame(frame)
+if(!navigator.bluetooth)say('Hinweis: Dieser Browser kann kein Bluetooth. Nimm Chrome (Android oder PC) oder am iPhone die App Bluefy.',1)
+if('serviceWorker' in navigator&&location.protocol=='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})
+}
+</script>
+</body>
+</html>
